@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadline Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--ink:#14213d;--muted:#5b6b86;--card:#fff;--line:#d5dde8;--blue:#2f5bea;--hot:#c2185b;--soon:#b7791f}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Bricolage Grotesque",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+main{max-width:1000px;margin:0 auto;padding:32px 20px 60px;display:grid;gap:24px;grid-template-columns:1fr 1fr}
+header{grid-column:1/-1}
+h1{font-size:clamp(2.2rem,6vw,3.6rem);font-weight:800;margin:0;letter-spacing:-.03em;line-height:1}
+header p{color:var(--muted);margin:10px 0 0;max-width:46ch}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+h2{font-size:1.1rem;margin:0 0 12px}
+#drop{border:2px dashed var(--blue);border-radius:10px;padding:26px;text-align:center;cursor:pointer;color:var(--blue);font-weight:600}
+#drop.over{background:#e8eeff}
+#preview{max-width:100%;max-height:200px;margin-top:12px;border-radius:8px;display:none}
+button{font:inherit;font-weight:600;background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,#drop:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#status{margin:10px 0 0;color:var(--muted);font-size:.9rem;min-height:1.3em}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:8px;padding:10px 12px}
+li.soon{border-left-color:var(--soon)}li.hot{border-left-color:var(--hot)}li.past{opacity:.5}
+li b{display:block}li small{color:var(--muted)}
+.left{font-weight:800;white-space:nowrap;text-align:right}
+.x{background:none;color:var(--muted);padding:0 4px}
+.empty{color:var(--muted)}
+#chat{grid-column:1/-1}
+#log{display:grid;gap:8px;max-height:280px;overflow:auto;margin-bottom:12px}
+.m{padding:8px 12px;border-radius:10px;max-width:80%;white-space:pre-wrap}
+.u{background:var(--blue);color:#fff;justify-self:end}.a{background:var(--bg)}
+form{display:flex;gap:8px}input{flex:1;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Deadline Tracker</h1>
+<p>Upload a photo of a notice, timetable or assignment sheet. The AI finds the dates, and you can chat with it about what's due.</p>
+</header>
+
+<section>
+<h2>Add from an image</h2>
+<div id="drop" tabindex="0" role="button">Drop an image here or click to choose</div>
+<input id="file" type="file" accept="image/*" hidden>
+<img id="preview" alt="Preview of the uploaded image">
+<p><button id="go" disabled>Find deadlines</button></p>
+<p id="status" role="status"></p>
+</section>
+
+<section>
+<h2>Your deadlines</h2>
+<ul id="list"></ul>
+</section>
+
+<section id="chat">
+<h2>Ask about your deadlines</h2>
+<div id="log"></div>
+<form id="form"><input id="q" placeholder="What's due this week?" autocomplete="off"><button>Send</button></form>
+</section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let deadlines = [], history = [], image = null, mime = "";
+try { deadlines = JSON.parse(localStorage.getItem("deadlines") || "[]"); } catch {}
+
+const save = () => { try { localStorage.setItem("deadlines", JSON.stringify(deadlines)); } catch {} render(); };
+const daysLeft = (d) => Math.round((new Date(d + "T00:00:00") - new Date(new Date().toDateString())) / 864e5);
+
+function render() {
+  deadlines.sort((a, b) => (a.date + (a.time||"")).localeCompare(b.date + (b.time||"")));
+  $("list").innerHTML = deadlines.length ? "" : '<li class="empty" style="border:0">No deadlines yet. Upload an image to start.</li>';
+  deadlines.forEach((d, i) => {
+    const n = daysLeft(d.date);
+    const li = document.createElement("li");
+    li.className = n < 0 ? "past" : n <= 1 ? "hot" : n <= 5 ? "soon" : "";
+    const label = n < 0 ? `${-n}d ago` : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days`;
+    li.innerHTML = `<div><b></b><small></small></div><div class="left">${label}<button class="x" aria-label="Remove">✕</button></div>`;
+    li.querySelector("b").textContent = d.title;
+    li.querySelector("small").textContent = `${d.date}${d.time ? " " + d.time : ""}${d.details ? " · " + d.details : ""}`;
+    li.querySelector(".x").onclick = () => { deadlines.splice(i, 1); save(); };
+    $("list").appendChild(li);
+  });
+}
+
+function pick(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const r = new FileReader();
+  r.onload = () => {
+    mime = file.type; image = r.result.split(",")[1];
+    $("preview").src = r.result; $("preview").style.display = "block";
+    $("go").disabled = false; $("status").textContent = "";
+  };
+  r.readAsDataURL(file);
+}
+$("drop").onclick = () => $("file").click();
+$("drop").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+$("file").onchange = (e) => pick(e.target.files[0]);
+$("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); pick(e.dataTransfer.files[0]); };
+
+$("go").onclick = async () => {
+  $("go").disabled = true; $("status").textContent = "Reading the image…";
+  try {
+    const r = await fetch("/api/extract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image, mime }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    deadlines.push(...data.deadlines.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date)));
+    save();
+    $("status").textContent = data.deadlines.length ? `Added ${data.deadlines.length} deadline(s).` : "No deadlines found in this image. Try a clearer photo.";
+  } catch (e) { $("status").textContent = "Something went wrong: " + e.message; }
+  $("go").disabled = false;
+};
+
+function say(text, cls) { const d = document.createElement("div"); d.className = "m " + cls; d.textContent = text; $("log").appendChild(d); $("log").scrollTop = 1e6; return d; }
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const question = $("q").value.trim(); if (!question) return;
+  $("q").value = ""; say(question, "u");
+  const wait = say("Thinking…", "a");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, deadlines, history }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    wait.textContent = data.reply;
+    history.push({ q: question, a: data.reply });
+  } catch (err) { wait.textContent = "Couldn't get an answer: " + err.message; }
+};
+render();
+</script>
+</body>
+</html>
