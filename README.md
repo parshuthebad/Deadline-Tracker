@@ -1,31 +1,88 @@
 # Deadline Tracker
 
-An AI vision chatbot. Upload a photo of a notice, timetable, poster or assignment sheet. The AI reads the image, extracts every task and due date, and you can chat with it about what's coming up.
+A web app that turns photos of assignment sheets, notices, timetables, and posters into an organized deadline list. Ask the assistant questions about upcoming work.
 
 ## Features
-- Image upload (drag and drop or file picker) with AI extraction of deadlines
-- Deadline list sorted by date, colour-coded by urgency
-- Chat assistant that answers questions about your saved deadlines
-- Deadlines saved in your browser (localStorage)
+- Upload or drag-and-drop a notice image.
+- Extract dated tasks with Google Gemini vision.
+- Validate and normalize AI-generated deadline records.
+- Sort deadlines by date and highlight overdue and urgent items.
+- Save deadlines in browser local storage.
+- Ask questions using the current deadline list as context.
+- Responsive, keyboard-accessible interface.
+- Health endpoint and automated API validation tests.
 
-## Tech stack
-Node.js, Express, vanilla HTML/CSS/JS, Google Gemini API (vision)
+## Stack
+- Node.js 18+ and Express 4
+- Vanilla HTML, CSS, and JavaScript
+- Google Gemini API (`gemini-2.5-flash` by default)
 
-## Setup
+## Quick start
 1. Install Node.js 18 or newer.
-2. Get a free API key from https://aistudio.google.com/apikey
-3. Clone the repo and install:
-   ```
-   git clone https://github.com/<your-username>/deadline-tracker.git
-   cd deadline-tracker
-   npm install
-   ```
-4. Copy `.env.example` to `.env` and paste your key as `GEMINI_API_KEY`.
-5. Run `npm start` and open http://localhost:3000
+2. Clone the repository and install dependencies:
+```bash
+git clone https://github.com/parshuthebad/Deadline-Tracker.git
+cd Deadline-Tracker
+npm install
+```
+3. Copy `.env.example` to `.env` and add your own Google AI Studio key:
+```env
+GEMINI_API_KEY=your_google_ai_studio_key
+GEMINI_MODEL=gemini-2.5-flash
+PORT=3000
+```
+Get a key from [Google AI Studio](https://aistudio.google.com/apikey). Never commit `.env`.
+4. Start the app:
+```bash
+npm start
+```
+5. Open http://localhost:3000.
 
-## Deploy (Render)
-1. Push this repo to GitHub (public).
-2. On https://render.com create a **Web Service** from the repo.
-3. Build command: `npm install`. Start command: `npm start`.
-4. Add the environment variable `GEMINI_API_KEY`.
-5. Use the generated URL as your live link.
+## Tests
+The tests use Node's built-in test runner and do not require a Gemini key:
+```bash
+npm test
+```
+They cover the health endpoint, required image validation, supported image types, and chat input validation. They do not make a paid Gemini request.
+
+## API
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health and model configuration status |
+| POST | `/api/extract` | Extract deadlines from a base64 image |
+| POST | `/api/chat` | Answer a question using supplied deadline context |
+
+### Extract request
+```json
+{
+  "image": "BASE64_IMAGE_WITHOUT_DATA_URL_PREFIX",
+  "mime": "image/jpeg"
+}
+```
+
+### Chat request
+```json
+{
+  "question": "What is due this week?",
+  "deadlines": [],
+  "history": []
+}
+```
+
+## Deployment
+Deploy as a Node web service on Render, Railway, or another Node host:
+- Build command: `npm install`
+- Start command: `npm start`
+- Environment variables: `GEMINI_API_KEY`, optional `GEMINI_MODEL`, and optional `PORT`.
+
+Express serves `index.html` directly from the repository root; a separate `public` directory is not needed.
+
+## Security and limitations
+- The Gemini key is read only on the server.
+- Requests have size limits; accepted image types are JPEG, PNG, WebP, and GIF.
+- The browser stores deadlines in local storage on that device; clearing site data removes them.
+- AI may misread unclear dates. Confirm important deadlines against the original notice.
+- This is a planning aid, not an official calendar or notification service.
+
+## License
+See the repository license file if one is present.
